@@ -1,0 +1,85 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dsju-sudo/pubgrub"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn format_semver_ranges(Ranges[SemVer]) -> String
+
+pub fn parse_semver_range(String) -> Ranges[SemVer] raise SemVerError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror SemVerError {
+  SemVerError(String)
+}
+pub impl Show for SemVerError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Bound[V] {
+  Unbounded
+  Included(V)
+  Excluded(V)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Interval[V] {
+  lo : Bound[V]
+  hi : Bound[V]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PreIdent {
+  Num(Int32)
+  Alpha(String)
+}
+pub impl Compare for PreIdent
+pub impl Show for PreIdent
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Ranges[V] {
+  segments : Array[Interval[V]]
+}
+pub fn[V : Compare] Ranges::between(V, V) -> Self[V]
+pub fn[V] Ranges::complement(Self[V]) -> Self[V]
+pub fn[V : Compare] Ranges::contains(Self[V], V) -> Bool
+pub fn[V : Compare] Ranges::difference(Self[V], Self[V]) -> Self[V]
+pub fn[V] Ranges::empty() -> Self[V]
+pub fn[V : Compare] Ranges::from_bounds(Bound[V], Bound[V]) -> Self[V]
+pub fn[V] Ranges::full() -> Self[V]
+pub fn[V] Ranges::higher_than(V) -> Self[V]
+pub fn[V : Compare] Ranges::intersection(Self[V], Self[V]) -> Self[V]
+pub fn[V : Compare] Ranges::is_disjoint(Self[V], Self[V]) -> Bool
+pub fn[V] Ranges::is_empty(Self[V]) -> Bool
+pub fn[V : Eq] Ranges::is_full(Self[V]) -> Bool
+pub fn[V] Ranges::lower_than(V) -> Self[V]
+pub fn[V] Ranges::singleton(V) -> Self[V]
+pub fn[V] Ranges::strictly_higher_than(V) -> Self[V]
+pub fn[V] Ranges::strictly_lower_than(V) -> Self[V]
+pub fn[V : Compare] Ranges::subset_of(Self[V], Self[V]) -> Bool
+pub fn[V : Compare] Ranges::union(Self[V], Self[V]) -> Self[V]
+
+#derive(@debug.Debug)
+pub(all) struct SemVer {
+  major : Int32
+  minor : Int32
+  patch : Int32
+  pre : Array[PreIdent]
+  build : String
+}
+pub fn SemVer::bump_major(Self) -> Self
+pub fn SemVer::bump_minor(Self) -> Self
+pub fn SemVer::bump_patch(Self) -> Self
+pub fn SemVer::lowest_pre(Int32, Int32, Int32) -> Self
+pub fn SemVer::new(Int32, Int32, Int32, pre? : Array[PreIdent], build? : String) -> Self
+pub fn SemVer::parse(String) -> Self raise SemVerError
+pub impl Compare for SemVer
+pub impl Eq for SemVer
+pub impl Show for SemVer
+
+// Type aliases
+
+// Traits
