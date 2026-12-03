@@ -1,0 +1,13 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "dsju-sudo/pubgrub/web_api"
+
+// Values
+pub fn solve_manifest_json(String, String, String, String) -> String
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,7 @@
+import {
+  "dsju-sudo/pubgrub",
+}
+
+options(
+  link: { "js": { "exports": [ "solve_manifest_json" ], "format": "esm" } },
+)

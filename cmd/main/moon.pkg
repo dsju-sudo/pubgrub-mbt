@@ -1,0 +1,5 @@
+import {
+  "dsju-sudo/pubgrub",
+}
+
+pkgtype(kind: "executable")
