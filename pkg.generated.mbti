@@ -6,13 +6,27 @@ import {
 }
 
 // Values
+pub fn diff_solutions(Array[(String, SemVer)], Array[(String, SemVer)]) -> Array[LockDiffEntry]
+
+pub fn find_cycles(MemoryRegistry, Array[(String, SemVer)], String) -> Array[(String, String)]
+
 pub fn format_conflict_report(ConflictReport, lang? : ReportLang) -> String
 
+pub fn format_dep_tree(MemoryRegistry, Array[(String, SemVer)], String) -> String
+
+pub fn format_lockfile(MemoryRegistry, Array[(String, SemVer)]) -> String
+
 pub fn format_semver_ranges(Ranges[SemVer]) -> String
+
+pub fn parse_registry_manifest(String) -> MemoryRegistry raise SemVerError
 
 pub fn parse_semver_range(String) -> Ranges[SemVer] raise SemVerError
 
 pub fn solve(MemoryRegistry, String, SemVer, strategy? : Strategy) -> SolveResult
+
+pub fn solve_result_to_json(MemoryRegistry, String, SolveResult) -> String
+
+pub fn why_installed(MemoryRegistry, Array[(String, SemVer)], String, String) -> Array[Array[String]]
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -98,6 +112,20 @@ pub fn Incompatibility::is_failure(Self, String) -> Bool
 pub(all) struct Interval[V] {
   lo : Bound[V]
   hi : Bound[V]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LockDiffEntry {
+  pkg : String
+  kind : LockDiffKind
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LockDiffKind {
+  Added(SemVer)
+  Removed(SemVer)
+  Upgraded(SemVer, SemVer)
+  Downgraded(SemVer, SemVer)
 }
 
 pub struct MemoryRegistry {
