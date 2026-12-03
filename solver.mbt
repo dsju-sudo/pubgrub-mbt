@@ -124,7 +124,7 @@ pub struct ConflictReport {
 }
 
 ///|
-pub enum SolveResult {
+pub(all) enum SolveResult {
   Solved(Array[(String, SemVer)], SolveStats)
   NoSolution(ConflictReport)
 }
@@ -225,6 +225,62 @@ fn resolve_conflict(
     }
   }
   None
+}
+
+///|
+fn entry_has_exact_dep(
+  entry : PkgVersionEntry,
+  dep_pkg : String,
+  dep_range : Ranges[SemVer],
+) -> Bool {
+  for i = 0; i < entry.deps.length(); i = i + 1 {
+    if entry.deps[i].dep_pkg == dep_pkg && entry.deps[i].range == dep_range {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// PubGrub Version-Range Generalization:
+/// Expands a single picked version into the widest contiguous interval
+/// `[lo, hi]` of versions in the registry that share the exact same
+/// `(dep_pkg, dep_range)` dependency constraint. This collapses redundant
+/// branches and prevents exponential blowup on deep multi-version ladders.
+fn generalize_dep_range(
+  registry : MemoryRegistry,
+  pkg : String,
+  picked_ver : SemVer,
+  dep : DepConstraint,
+) -> Ranges[SemVer] {
+  let all_vers = registry.get_versions(pkg)
+  let mut idx = -1
+  for i = 0; i < all_vers.length(); i = i + 1 {
+    if all_vers[i].version == picked_ver {
+      idx = i
+      break
+    }
+  }
+  if idx < 0 {
+    return Ranges::singleton(picked_ver)
+  }
+  let mut lo = idx
+  while lo > 0 && entry_has_exact_dep(all_vers[lo - 1], dep.dep_pkg, dep.range) {
+    lo = lo - 1
+  }
+  let mut hi = idx
+  while hi + 1 < all_vers.length() &&
+        entry_has_exact_dep(all_vers[hi + 1], dep.dep_pkg, dep.range) {
+    hi = hi + 1
+  }
+  if lo == hi {
+    Ranges::singleton(picked_ver)
+  } else {
+    Ranges::from_bounds(
+      Included(all_vers[lo].version),
+      Included(all_vers[hi].version),
+    )
+  }
 }
 
 ///|
@@ -370,13 +426,18 @@ pub fn solve(
     }
     let key = chosen_pkg + "@" + Show::to_string(picked.version)
 
-    // Register dependencies of picked version into incompatibility store (coalesced singleton range)
+    // Register dependencies of picked version with PubGrub version-range generalization
     let mut conflict_added = false
     if !added_deps.contains(key) {
       added_deps.push(key)
-      let p_range = Ranges::singleton(picked.version)
       for d = 0; d < picked.deps.length(); d = d + 1 {
         let dep = picked.deps[d]
+        let p_range = generalize_dep_range(
+          registry,
+          chosen_pkg,
+          picked.version,
+          dep,
+        )
         let dep_inc_id = store.add_dependency(
           chosen_pkg,
           p_range,

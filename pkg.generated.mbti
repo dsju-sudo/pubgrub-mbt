@@ -6,7 +6,17 @@ import {
 }
 
 // Values
+pub fn audit_upgrades(Array[(String, SemVer)], Array[(String, SemVer)]) -> Array[UpgradeAuditItem]
+
+pub fn classify_semver_bump(SemVer, SemVer) -> SemVerBump
+
 pub fn diff_solutions(Array[(String, SemVer)], Array[(String, SemVer)]) -> Array[LockDiffEntry]
+
+pub fn export_graphviz_dot(MemoryRegistry, Array[(String, SemVer)], graph_name? : String) -> String
+
+pub fn export_mermaid_graph(MemoryRegistry, Array[(String, SemVer)]) -> String
+
+pub fn export_sbom_json(MemoryRegistry, Array[(String, SemVer)], ecosystem? : String) -> String
 
 pub fn find_cycles(MemoryRegistry, Array[(String, SemVer)], String) -> Array[(String, String)]
 
@@ -18,13 +28,23 @@ pub fn format_lockfile(MemoryRegistry, Array[(String, SemVer)]) -> String
 
 pub fn format_semver_ranges(Ranges[SemVer]) -> String
 
+pub fn parse_cargo_toml(String) -> ParsedManifestPkg raise SemVerError
+
+pub fn parse_json_pkg_manifest(String, moon_caret_default? : Bool) -> ParsedManifestPkg raise SemVerError
+
 pub fn parse_registry_manifest(String) -> MemoryRegistry raise SemVerError
 
 pub fn parse_semver_range(String) -> Ranges[SemVer] raise SemVerError
 
+pub fn register_cargo_toml(MemoryRegistry, String) -> ParsedManifestPkg raise SemVerError
+
+pub fn register_json_manifest(MemoryRegistry, String, moon_caret_default? : Bool) -> ParsedManifestPkg raise SemVerError
+
 pub fn solve(MemoryRegistry, String, SemVer, strategy? : Strategy) -> SolveResult
 
 pub fn solve_result_to_json(MemoryRegistry, String, SolveResult) -> String
+
+pub fn solve_workspace(MemoryRegistry, Array[(String, SemVer)], strategy? : Strategy) -> SolveResult
 
 pub fn why_installed(MemoryRegistry, Array[(String, SemVer)], String, String) -> Array[Array[String]]
 
@@ -137,6 +157,13 @@ pub fn MemoryRegistry::get_versions(Self, String) -> Array[PkgVersionEntry]
 pub fn MemoryRegistry::matching_versions(Self, String, Ranges[SemVer]) -> Array[PkgVersionEntry]
 pub fn MemoryRegistry::new() -> Self
 
+#derive(Eq, @debug.Debug)
+pub(all) struct ParsedManifestPkg {
+  name : String
+  version : SemVer
+  deps : Array[(String, String)]
+}
+
 pub struct PartialSolution {
   mut assignments : Array[Assignment]
   mut decision_level : Int32
@@ -214,13 +241,22 @@ pub impl Eq for SemVer
 pub impl Show for SemVer
 
 #derive(Eq, @debug.Debug)
+pub(all) enum SemVerBump {
+  Major
+  Minor
+  Patch
+  PreRelease
+  Same
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum SetRelation {
   Satisfied
   Contradicted
   Inconclusive
 }
 
-pub enum SolveResult {
+pub(all) enum SolveResult {
   Solved(Array[(String, SemVer)], SolveStats)
   NoSolution(ConflictReport)
 }
@@ -253,6 +289,15 @@ pub fn Term::is_universal(Self) -> Bool
 pub fn Term::negate(Self) -> Self
 pub fn Term::relation(Self, Self) -> SetRelation
 pub fn Term::union(Self, Self) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct UpgradeAuditItem {
+  pkg : String
+  current : SemVer
+  latest : SemVer
+  bump : SemVerBump
+  breaking : Bool
+}
 
 // Type aliases
 
