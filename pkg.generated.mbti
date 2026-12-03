@@ -6,9 +6,13 @@ import {
 }
 
 // Values
+pub fn format_conflict_report(ConflictReport, lang? : ReportLang) -> String
+
 pub fn format_semver_ranges(Ranges[SemVer]) -> String
 
 pub fn parse_semver_range(String) -> Ranges[SemVer] raise SemVerError
+
+pub fn solve(MemoryRegistry, String, SemVer, strategy? : Strategy) -> SolveResult
 
 // Errors
 #derive(Eq, @debug.Debug)
@@ -19,16 +23,111 @@ pub impl Show for SemVerError
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) enum Assignment {
+  Decision(String, SemVer, Int32)
+  Derivation(String, Term, Int32, Int32)
+}
+pub fn Assignment::is_decision(Self) -> Bool
+pub fn Assignment::level(Self) -> Int32
+pub fn Assignment::pkg(Self) -> String
+pub fn Assignment::term(Self) -> Term
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Bound[V] {
   Unbounded
   Included(V)
   Excluded(V)
 }
 
+pub struct ConflictReport {
+  root_incompat_id : Int32
+  store : IncompatStore
+  stats : SolveStats
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DepConstraint {
+  dep_pkg : String
+  range : Ranges[SemVer]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum IncompatKind {
+  NotRoot(String, SemVer)
+  NoVersions(String, Ranges[SemVer])
+  FromDependencyOf(String, Ranges[SemVer], String, Ranges[SemVer])
+  Derived(Int32, Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum IncompatRelation {
+  RelSatisfied
+  RelContradicted
+  RelAlmostSatisfied(String, Term)
+  RelInconclusive
+}
+
+pub struct IncompatStore {
+  items : Array[Incompatibility]
+}
+pub fn IncompatStore::add(Self, Array[IncompatTerm], IncompatKind) -> Int32
+pub fn IncompatStore::add_dependency(Self, String, Ranges[SemVer], String, Ranges[SemVer]) -> Int32
+pub fn IncompatStore::add_no_versions(Self, String, Ranges[SemVer]) -> Int32
+pub fn IncompatStore::add_not_root(Self, String, SemVer) -> Int32
+pub fn IncompatStore::get(Self, Int32) -> Incompatibility
+pub fn IncompatStore::len(Self) -> Int32
+pub fn IncompatStore::new() -> Self
+pub fn IncompatStore::resolve_pair(Self, Int32, Int32, String) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IncompatTerm {
+  pkg : String
+  term : Term
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Incompatibility {
+  id : Int32
+  terms : Array[IncompatTerm]
+  kind : IncompatKind
+}
+pub fn Incompatibility::get_term(Self, String) -> Term?
+pub fn Incompatibility::is_failure(Self, String) -> Bool
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Interval[V] {
   lo : Bound[V]
   hi : Bound[V]
+}
+
+pub struct MemoryRegistry {
+  packages : Array[(String, Array[PkgVersionEntry])]
+}
+pub fn MemoryRegistry::add_version(Self, String, String, Array[(String, String)]) -> Unit raise SemVerError
+pub fn MemoryRegistry::add_version_raw(Self, String, SemVer, Array[DepConstraint]) -> Unit
+pub fn MemoryRegistry::get_versions(Self, String) -> Array[PkgVersionEntry]
+pub fn MemoryRegistry::matching_versions(Self, String, Ranges[SemVer]) -> Array[PkgVersionEntry]
+pub fn MemoryRegistry::new() -> Self
+
+pub struct PartialSolution {
+  mut assignments : Array[Assignment]
+  mut decision_level : Int32
+}
+pub fn PartialSolution::add_derivation(Self, String, Term, Int32) -> Unit
+pub fn PartialSolution::backtrack(Self, Int32) -> Unit
+pub fn PartialSolution::current_term(Self, String) -> Term?
+pub fn PartialSolution::decide(Self, String, SemVer) -> Unit
+pub fn PartialSolution::extract_decisions(Self) -> Array[(String, SemVer)]
+pub fn PartialSolution::has_decision(Self, String) -> Bool
+pub fn PartialSolution::new() -> Self
+pub fn PartialSolution::relation(Self, Incompatibility) -> IncompatRelation
+pub fn PartialSolution::satisfier_index(Self, String, Term) -> Int32
+pub fn PartialSolution::undecided_positive_packages(Self) -> Array[(String, Ranges[SemVer])]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct PkgVersionEntry {
+  version : SemVer
+  deps : Array[DepConstraint]
 }
 
 #derive(Eq, @debug.Debug)
@@ -62,6 +161,12 @@ pub fn[V] Ranges::strictly_lower_than(V) -> Self[V]
 pub fn[V : Compare] Ranges::subset_of(Self[V], Self[V]) -> Bool
 pub fn[V : Compare] Ranges::union(Self[V], Self[V]) -> Self[V]
 
+#derive(Eq, @debug.Debug)
+pub(all) enum ReportLang {
+  English
+  Chinese
+}
+
 #derive(@debug.Debug)
 pub(all) struct SemVer {
   major : Int32
@@ -79,6 +184,47 @@ pub fn SemVer::parse(String) -> Self raise SemVerError
 pub impl Compare for SemVer
 pub impl Eq for SemVer
 pub impl Show for SemVer
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SetRelation {
+  Satisfied
+  Contradicted
+  Inconclusive
+}
+
+pub enum SolveResult {
+  Solved(Array[(String, SemVer)], SolveStats)
+  NoSolution(ConflictReport)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SolveStats {
+  decisions : Int32
+  conflicts : Int32
+  backjumps : Int32
+  learned_clauses : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Strategy {
+  Highest
+  Minimal
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Term {
+  Positive(Ranges[SemVer])
+  Negative(Ranges[SemVer])
+}
+pub fn Term::contains(Self, SemVer) -> Bool
+pub fn Term::format_with_pkg(Self, String) -> String
+pub fn Term::intersection(Self, Self) -> Self
+pub fn Term::is_empty(Self) -> Bool
+pub fn Term::is_positive(Self) -> Bool
+pub fn Term::is_universal(Self) -> Bool
+pub fn Term::negate(Self) -> Self
+pub fn Term::relation(Self, Self) -> SetRelation
+pub fn Term::union(Self, Self) -> Self
 
 // Type aliases
 
